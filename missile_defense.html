@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Advanced Missile Defense System</title>
+    <style>
+        * {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, #0a0a2a, #1a1a4a);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            color: white;
+            touch-action: none;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 300px;
+            max-height: 600px;
+            touch-action: none;
+        }
+        
+        #gameCanvas {
+            background: linear-gradient(to bottom, #000428, #001a33);
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 100, 255, 0.5);
+            width: 100%;
+            height: 100%;
+        }
+        
+        #uiOverlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 12px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            background: rgba(0, 20, 40, 0.7);
+            padding: 5px;
+            border-radius: 5px;
+        }
+        
+        #weaponPanel {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+        
+        .weapon-button {
+            flex: 1;
+            background: linear-gradient(to bottom, #0066cc, #003366);
+            border: 1px solid #00aaff;
+            color: white;
+            padding: 8px 5px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 10px;
+            transition: all 0.2s;
+            min-height: 40px;
+        }
+        
+        .weapon-button:hover {
+            background: linear-gradient(to bottom, #0088ff, #0055aa);
+            transform: translateY(-1px);
+            box-shadow: 0 3px 10px rgba(0, 150, 255, 0.4);
+        }
+        
+        .weapon-button:disabled {
+            background: linear-gradient(to bottom, #333333, #111111);
+            border-color: #555555;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .weapon-cooldown {
+            height: 3px;
+            background: #333333;
+            border-radius: 2px;
+            margin-top: 3px;
+            overflow: hidden;
+        }
+        
+        .cooldown-bar {
+            height: 100%;
+            background: linear-gradient(to right, #00ff00, #ffff00, #ff0000);
+            width: 0%;
+            transition: width 0.1s;
+        }
+        
+        #startScreen, #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 10, 30, 0.95);
+            color: white;
+            border-radius: 8px;
+            z-index: 20;
+            padding: 10px;
+            text-align: center;
+        }
+        
+        #gameOverScreen {
+            display: none;
+        }
+        
+        h1 {
+            font-size: 20px;
+            margin-bottom: 10px;
+            color: #00ccff;
+            text-shadow: 0 0 8px rgba(0, 200, 255, 0.7);
+            letter-spacing: 1px;
+        }
+        
+        h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #ff3366;
+            text-shadow: 0 0 6px rgba(255, 50, 100, 0.7);
+        }
+        
+        button {
+            background: linear-gradient(to bottom, #00aaff, #0066cc);
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            border-radius: 25px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 3px 15px rgba(0, 150, 255, 0.5);
+            transition: all 0.2s;
+            margin: 8px;
+            min-width: 150px;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(0, 200, 255, 0.7);
+        }
+        
+        .instructions {
+            max-width: 90%;
+            text-align: center;
+            margin-bottom: 15px;
+            line-height: 1.4;
+            font-size: 12px;
+            color: #aaccff;
+        }
+        
+        .highlight {
+            color: #00ffcc;
+            font-weight: bold;
+        }
+        
+        .system-status {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 20, 40, 0.7);
+            border: 1px solid #00ffaa;
+            border-radius: 5px;
+            padding: 5px;
+            z-index: 10;
+            font-size: 10px;
+        }
+        
+        .status-item {
+            margin: 4px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .status-value {
+            color: #00ffaa;
+            font-weight: bold;
+            margin-left: 5px;
+        }
+        
+        .radar-sweep {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border: 1px solid rgba(0, 255, 200, 0.3);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation: radarSweep 2s linear infinite;
+            pointer-events: none;
+        }
+        
+        @keyframes radarSweep {
+            0% {
+                transform: translate(-50%, -50%) rotate(0deg);
+                border-color: rgba(0, 255, 200, 0.3);
+            }
+            50% {
+                border-color: rgba(0, 255, 200, 0.7);
+            }
+            100% {
+                transform: translate(-50%, -50%) rotate(360deg);
+                border-color: rgba(0, 255, 200, 0.3);
+            }
+        }
+        
+        @media (min-width: 768px) {
+            #gameContainer {
+                max-width: 500px;
+                max-height: 700px;
+            }
+            
+            .weapon-button {
+                font-size: 12px;
+                padding: 10px;
+            }
+            
+            #uiOverlay {
+                font-size: 14px;
+            }
+            
+            h1 {
+                font-size: 28px;
+            }
+            
+            h2 {
+                font-size: 24px;
+            }
+            
+            .instructions {
+                font-size: 14px;
+            }
+            
+            .radar-sweep {
+                width: 200px;
+                height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="uiOverlay">
+            <div>SCORE: <span id="score" class="highlight">0</span></div>
+            <div>THREATS: <span id="intercepted" class="highlight">0</span></div>
+            <div>LEVEL: <span id="level" class="highlight">1</span></div>
+        </div>
+        
+        <div class="system-status">
+            <div class="status-item">
+                <span>SYSTEMS:</span>
+                <span class="status-value">ONLINE</span>
+            </div>
+            <div class="status-item">
+                <span>AUTO-GUIDE:</span>
+                <span class="status-value">ACTIVE</span>
+            </div>
+        </div>
+        
+        <div id="weaponPanel">
+            <button id="guidedMissileBtn" class="weapon-button">
+                AUTO-MISSILE
+                <div class="weapon-cooldown">
+                    <div id="guidedCooldown" class="cooldown-bar"></div>
+                </div>
+            </button>
+            <button id="lightningBtn" class="weapon-button">
+                LIGHTNING
+                <div class="weapon-cooldown">
+                    <div id="lightningCooldown" class="cooldown-bar"></div>
+                </div>
+            </button>
+        </div>
+        
+        <div class="radar-sweep"></div>
+        
+        <div id="startScreen">
+            <h1>MISSILE DEFENSE</h1>
+            <div class="instructions">
+                DEFEND YOUR CITIES!<br><br>
+                <span class="highlight">TAP BUTTONS</span> to fire weapons<br>
+                <span class="highlight">AUTO-MISSILE</span> tracks single threats<br>
+                <span class="highlight">LIGHTNING</span> destroys all threats<br><br>
+                Tap anywhere to start!
+            </div>
+            <button id="startButton">START DEFENSE</button>
+        </div>
+        
+        <div id="gameOverScreen">
+            <h2>DEFENSE FAILED</h2>
+            <div class="instructions">
+                SCORE: <span id="finalScore" class="highlight">0</span><br>
+                THREATS STOPPED: <span id="finalIntercepted" class="highlight">0</span><br>
+                LEVEL: <span id="finalLevel" class="highlight">1</span>
+            </div>
+            <button id="restartButton">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // Audio context for spatial audio
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        
+        // Initialize audio on first user interaction
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+        }
+        
+        // Sound effects
+        function createExplosionSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(80, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.5);
+            
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.5);
+        }
+        
+        function createLightningSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(2000, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.3);
+            
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.3);
+        }
+        
+        function createMissileLaunchSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(200, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.2);
+            
+            gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.2);
+        }
+        
+        // Game elements
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startButton = document.getElementById('startButton');
+        const restartButton = document.getElementById('restartButton');
+        const scoreElement = document.getElementById('score');
+        const interceptedElement = document.getElementById('intercepted');
+        const levelElement = document.getElementById('level');
+        const finalScoreElement = document.getElementById('finalScore');
+        const finalInterceptedElement = document.getElementById('finalIntercepted');
+        const finalLevelElement = document.getElementById('finalLevel');
+        const guidedMissileBtn = document.getElementById('guidedMissileBtn');
+        const lightningBtn = document.getElementById('lightningBtn');
+        const guidedCooldownBar = document.getElementById('guidedCooldown');
+        const lightningCooldownBar = document.getElementById('lightningCooldown');
+
+        // Set canvas size
+        function resizeCanvas() {
+            const container = document.getElementById('gameContainer');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+
+        // Game state
+        let gameRunning = false;
+        let score = 0;
+        let interceptedCount = 0;
+        let level = 1;
+        let guidedMissileCooldown = 0;
+        let lightningCooldown = 0;
+        let lightningActive = false;
+        let lightningRadius = 0;
+
+        // Game objects
+        let playerMissiles = [];
+        let enemyMissiles = [];
+        let drones = [];
+        let explosions = [];
+        let cities = [];
+
+        // Initialize cities
+        function initCities() {
+            cities = [];
+            const cityWidth = Math.min(50, canvas.width / 8);
+            const cityHeight = Math.min(35, canvas.height / 15);
+            const groundY = canvas.height - 20;
+            
+            const cityCount = Math.min(4, Math.floor(canvas.width / 80));
+            const spacing = canvas.width / (cityCount + 1);
+            
+            for (let i = 0; i < cityCount; i++) {
+                cities.push({
+                    x: spacing * (i + 1) - cityWidth/2,
+                    y: groundY - cityHeight,
+                    width: cityWidth,
+                    height: cityHeight,
+                    alive: true
+                });
+            }
+        }
+
+        // Player missile class (auto-guided)
+        class PlayerMissile {
+            constructor(x, y, target) {
+                this.x = x;
+                this.y = y;
+                this.target = target;
+                this.speed = 8;
+                this.radius = 3;
+                this.trail = [];
+                this.maxTrailLength = 12;
+                
+                // Calculate initial direction
+                this.updateDirection();
+            }
+            
+            updateDirection() {
+                if (!this.target) return;
+                
+                const dx = this.target.x - this.x;
+                const dy = this.target.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance > 0) {
+                    this.vx = (dx / distance) * this.speed;
+                    this.vy = (dy / distance) * this.speed;
+                }
+            }
+            
+            update() {
+                // Update direction towards target (homing)
+                if (this.target && this.target.alive) {
+                    this.updateDirection();
+                }
+                
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // Add to trail
+                this.trail.push({x: this.x, y: this.y});
+                if (this.trail.length > this.maxTrailLength) {
+                    this.trail.shift();
+                }
+                
+                // Check if reached target or target destroyed
+                if (!this.target || !this.target.alive) {
+                    return true; // Remove missile
+                }
+                
+                const dx = this.target.x - this.x;
+                const dy = this.target.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                return distance < 8;
+            }
+            
+            draw() {
+                // Draw trail
+                for (let i = 0; i < this.trail.length; i++) {
+                    const alpha = i / this.trail.length;
+                    ctx.fillStyle = `rgba(0, 255, 255, ${alpha * 0.7})`;
+                    ctx.beginPath();
+                    ctx.arc(this.trail[i].x, this.trail[i].y, this.radius * alpha * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Draw missile body
+                ctx.fillStyle = '#00ffff';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw missile tip
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw glow
+                const gradient = ctx.createRadialGradient(
+                    this.x, this.y, 0,
+                    this.x, this.y, this.radius * 3
+                );
+                gradient.addColorStop(0, 'rgba(0, 255, 255, 0.4)');
+                gradient.addColorStop(1, 'rgba(0, 100, 255, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Enemy missile class
+        class EnemyMissile {
+            constructor(x, y, targetX, targetY) {
+                this.x = x;
+                this.y = y;
+                this.startX = x;
+                this.startY = y;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.speed = 1.5 + Math.random() * 1.5;
+                this.radius = 4;
+                this.trail = [];
+                this.alive = true;
+                this.maxTrailLength = 15;
+                
+                // Calculate direction
+                const dx = targetX - x;
+                const dy = targetY - y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                this.vx = (dx / distance) * this.speed;
+                this.vy = (dy / distance) * this.speed;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // Add to trail
+                this.trail.push({x: this.x, y: this.y});
+                if (this.trail.length > this.maxTrailLength) {
+                    this.trail.shift();
+                }
+                
+                // Check if hit ground
+                if (this.y >= canvas.height - 20) {
+                    this.alive = false;
+                    createExplosion(this.x, this.y, false);
+                    createExplosionSound();
+                    return 'hitGround';
+                }
+                
+                return false;
+            }
+            
+            draw() {
+                // Draw trail
+                for (let i = 0; i < this.trail
